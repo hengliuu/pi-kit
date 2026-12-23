@@ -1,0 +1,7 @@
+{
+  "theme": "light/pi-logo",
+  "tuiMode": "fullscreen",
+  "fullscreenWheelScrollLines": "auto",
+  "defaultThinkingLevel": "high",
+  "terminal": { "clearOnShrink": true }
+}

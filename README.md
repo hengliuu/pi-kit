@@ -1,0 +1,31 @@
+# pi-kit
+
+My look and feel for [pi](https://pi.dev), as one Pi package. Skills, roles and gates live in
+[hengliuu/skills](https://github.com/hengliuu/skills), because Claude Code uses those too.
+
+## Install
+
+```bash
+pi install git:github.com/hengliuu/pi-kit
+```
+
+A package cannot change settings, so pick the theme once per machine in `/settings`, or merge the
+keys you want from `settings.example.json` into `~/.pi/agent/settings.json`.
+
+Update with `pi update --extensions`, then `/reload` in an open session. To stay on one release,
+install it by tag: `pi install git:github.com/hengliuu/pi-kit@v0.1.0`.
+
+## What is inside
+
+| File | What it does |
+|---|---|
+| `extensions/statusline.ts` | Footer: folder, branch, model, context bar, plan usage, claude-mem status |
+| `extensions/compact-tools.ts` | One line per tool call and one for its outcome |
+| `extensions/claude-working.ts` | Working row with elapsed time and tokens, plus progress notes |
+| `extensions/claude-agents.ts` | Tree of launched agents and a live row per running one (needs `pi-subagents`) |
+| `extensions/skill-anywhere.ts` | `/` lists and loads skills anywhere in a message |
+| `extensions/slim-user-message.ts` | Drops the blank rows around a user message. Patches a pi component, so check it first after a pi update |
+| `themes/` | `claude` and `pi-logo`, both dark |
+
+Bugs and ideas go in [issues](https://github.com/hengliuu/pi-kit/issues), changes start at
+[CONTRIBUTING.md](CONTRIBUTING.md). Never commit `auth.json`, `mcp.json` or `models.json` here. They hold credentials.
