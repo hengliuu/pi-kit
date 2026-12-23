@@ -1,0 +1,30 @@
+name: Bug
+description: Something in the kit looks wrong or breaks
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+      description: A screenshot helps for anything visual. Remove API keys and private code first.
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      description: "`pi --version`, the kit version from `package.json`, and your OS"
+      placeholder: pi 1.11.0, pi-kit 0.1.0, Ubuntu 26.04 on WSL
+    validations:
+      required: true
+  - type: input
+    id: terminal
+    attributes:
+      label: Terminal
+      placeholder: Ghostty, Windows Terminal, tmux
+  - type: checkboxes
+    id: alone
+    attributes:
+      label: Check
+      options:
+        - label: It still happens with only this package installed
