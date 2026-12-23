@@ -23,6 +23,7 @@ install it by tag: `pi install git:github.com/hengliuu/pi-kit@v0.1.0`.
 | `extensions/compact-tools.ts` | One line per tool call and one for its outcome |
 | `extensions/claude-working.ts` | Working row with elapsed time and tokens, plus progress notes |
 | `extensions/claude-agents.ts` | Tree of launched agents and a live row per running one (needs `pi-subagents`) |
+| `extensions/restore-prompt.ts` | Escape puts your last message back in the editor, unless you already typed something |
 | `extensions/skill-anywhere.ts` | `/` lists and loads skills anywhere in a message |
 | `extensions/slim-user-message.ts` | Drops the blank rows around a user message. Patches a pi component, so check it first after a pi update |
 | `themes/` | `claude` and `pi-logo`, both dark |
