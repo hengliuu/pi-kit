@@ -1,6 +1,6 @@
 /**
  * Footer that mirrors ~/.claude/statusline-command.sh:
- * dir | branch | model (thinking) | ctx [bar] % | 5h % | 7d % | mem ✓ | extension statuses
+ * dir | branch | model (thinking) | ctx [bar] used/window % | 5h % | 7d % | mem ✓ | extension statuses
  *
  * Plan usage comes from Anthropic's unified rate-limit response headers, which only
  * subscription (OAuth) responses carry, so it appears after the first Anthropic reply
@@ -22,6 +22,9 @@ async function isMemWorkerUp(): Promise<boolean> {
 		return false;
 	}
 }
+
+const formatTokens = (n: number) =>
+	n >= 999_500 ? `${+(n / 1e6).toFixed(1)}M` : n >= 1000 ? `${Math.round(n / 1000)}k` : `${n}`;
 
 export default function (pi: ExtensionAPI) {
 	const planUsage: { h5?: number; d7?: number } = {};
@@ -83,7 +86,7 @@ export default function (pi: ExtensionAPI) {
 						const filled = Math.floor(pct / 10);
 						const color = pct >= 85 ? "error" : pct >= 60 ? "warning" : "success";
 						const bar = theme.fg(color, "█".repeat(filled) + "░".repeat(10 - filled));
-						parts.push(`${theme.fg("dim", "ctx [")}${bar}${theme.fg("dim", `] ${pct}%`)}`);
+						parts.push(`${theme.fg("dim", "ctx [")}${bar}${theme.fg("dim", `] ${formatTokens(usage.tokens)}/${formatTokens(usage.contextWindow)} ${pct}%`)}`);
 					}
 
 					for (const [label, pct] of [
