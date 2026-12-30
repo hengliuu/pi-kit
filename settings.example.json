@@ -1,7 +1,9 @@
 {
-  "theme": "light/pi-logo",
+  "theme": "light/sky",
   "tuiMode": "fullscreen",
   "fullscreenWheelScrollLines": "auto",
   "defaultThinkingLevel": "high",
+  "hideThinkingBlock": true,
+  "retry": { "maxRetries": 8 },
   "terminal": { "clearOnShrink": true }
 }

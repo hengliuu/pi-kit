@@ -28,7 +28,7 @@ install it by tag: `pi install git:github.com/hengliuu/pi-kit@v0.1.0`.
 | `extensions/hide-skills.ts` | Keeps the skills named in `~/.pi/agent/hidden-skills.json` out of the prompt. `/skill:name` still loads them. Start from `hidden-skills.example.json` |
 | `extensions/claude-deny.ts` | Applies the `Read(...)` deny rules of `~/.claude/settings.json` to pi's file tools and to `cat`, `grep` and the like. Not a sandbox: scripts, `grep -r` over a folder and foreground subagents get past it |
 | `extensions/slim-user-message.ts` | Drops the blank rows around a user message. Patches a pi component, so check it first after a pi update |
-| `themes/` | `claude` and `pi-logo`, both dark |
+| `themes/` | `sky`, `pi-logo` and `claude`, all dark |
 
 Bugs and ideas go in [issues](https://github.com/hengliuu/pi-kit/issues), changes start at
 [CONTRIBUTING.md](CONTRIBUTING.md). Never commit `auth.json`, `mcp.json` or `models.json` here. They hold credentials.
