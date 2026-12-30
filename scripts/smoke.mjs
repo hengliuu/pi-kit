@@ -2,10 +2,11 @@
 // only print as a startup warning.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { mock } from "node:test";
+import { setTimeout as sleep } from "node:timers/promises";
 import { DefaultResourceLoader, UserMessageComponent, VERSION } from "@earendil-works/pi-coding-agent";
 
 const root = resolve(import.meta.dirname, "..");
@@ -153,6 +154,23 @@ try {
 	for (const command of ["rm a.txt", "rm -f a.txt", "rm -rf /tmp/a /private/tmp/b/c", 'T=$(mktemp -d) && rm -rf "$T"', "S=/tmp/x; rm -rf ${S}/old", "docker rm -f x", `T="$(mktemp -d)"; trap 'rm -rf "$T"' EXIT`, "rm -rf /tmp/shots-*", "rm -rf /tmp/nope 2>/dev/null", "rm -rf /tmp/nope >/dev/null 2>&1", "cat > notes.md <<E\nnever rm -rf src\nE", "npm run rm-r", "ls -r"]) {
 		assert.deepEqual(await removal(command, false), { asked: false, blocked: false }, command);
 	}
+
+	for (const app of ["pi", "Claude Code"]) {
+		const notifier = join(agentDir, `Applications/${app}.app/Contents/MacOS/notify`);
+		mkdirSync(join(notifier, ".."), { recursive: true });
+		writeFileSync(notifier, `#!/bin/sh\nprintf '%s|%s|%s\\n' "${app}" "$1" "$2" >> "${agentDir}/sent"\n`, { mode: 0o755 });
+	}
+	const notify = extensions.find(({ path }) => path.endsWith("notify.ts")).handlers;
+	const settle = (aborted, mode = "tui") => notify.get("agent_settled")[0]({ aborted }, { mode, cwd: "/w/shop" });
+	settle(true);
+	settle(false, "print");
+	settle(false);
+	notify.get("ui_prompt_start")[0]({}, { mode: "tui", cwd: "/w/shop", isIdle: () => true });
+	notify.get("ui_prompt_start")[0]({}, { mode: "tui", cwd: "/w/shop", isIdle: () => false });
+	const lines = () => (existsSync(join(agentDir, "sent")) ? readFileSync(join(agentDir, "sent"), "utf8").trim().split("\n") : []);
+	for (let i = 0; i < 100 && lines().length < 2; i++) await sleep(20);
+	await sleep(100);
+	assert.deepEqual(lines().sort(), ["pi|pi|Finished: shop", "pi|pi|Needs your input: shop"]);
 
 	const { themes, diagnostics } = loader.getThemes();
 	assert.deepEqual(diagnostics, []);
