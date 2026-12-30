@@ -21,7 +21,7 @@ install it by tag: `pi install git:github.com/hengliuu/pi-kit@v0.1.0`.
 |---|---|
 | `extensions/statusline.ts` | Footer: folder, branch, model, context bar, plan usage, claude-mem status |
 | `extensions/compact-tools.ts` | One line per tool call and one for its outcome |
-| `extensions/claude-working.ts` | Working row with elapsed time and tokens, plus progress notes |
+| `extensions/claude-working.ts` | Working row that says what the model is thinking about, with elapsed time and tokens, plus progress notes |
 | `extensions/claude-agents.ts` | Tree of launched agents and a live row per running one (needs `pi-subagents`) |
 | `extensions/restore-prompt.ts` | Escape puts your last message back in the editor, unless you already typed something |
 | `extensions/skill-anywhere.ts` | `/` lists and loads skills anywhere in a message |

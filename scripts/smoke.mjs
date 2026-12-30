@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { mock } from "node:test";
 import { DefaultResourceLoader, UserMessageComponent, VERSION } from "@earendil-works/pi-coding-agent";
 
 const root = resolve(import.meta.dirname, "..");
@@ -48,6 +49,38 @@ try {
 		"rg -C 3 event.pem src", "rg -e event.pem src", "jq --arg id 5 .a.pem f.json", "yq eval .a.pem f.yaml", "echo x > .env", "cat a.txt > .env", "find . -name .env"]) {
 		assert.ok(!blocked("bash", { command }), `${command} was blocked`);
 	}
+
+	const working = extensions.find(({ path }) => path.endsWith("claude-working.ts")).handlers;
+	const emit = (name, event = {}) => working.get(name).forEach((handler) => handler(event, { mode: "tui", ui }));
+	let row = "";
+	const ui = { theme: { fg: (_color, text) => text }, setWorkingIndicator() {}, setWorkingMessage: (message) => (row = message) };
+	const think = (...content) => {
+		emit("message_update", { message: { role: "assistant", content } });
+		mock.timers.tick(80);
+		return row.replace(/ \([^(]*\)$/, "");
+	};
+	const thought = (thinking) => ({ type: "thinking", thinking });
+	mock.timers.enable({ apis: ["setInterval", "Date"] });
+	emit("session_start");
+	emit("agent_start");
+	const word = think();
+	assert.match(word, /^\w+…$/);
+	assert.equal(think(thought("I'm checking the san")), word, "a half-written clause was shown");
+	assert.equal(think(thought("I'm checking the sandbox setup: schemas get a prefix")), "Checking the sandbox setup…");
+	assert.equal(think(thought("I'm checking the sandbox setup: done.\n\nI'm wei")), "Checking the sandbox setup…");
+	assert.equal(think(thought("Old one, done.\n\nSekarang saya sedang memeriksa `hotfix`. Lalu")), "Memeriksa hotfix…");
+	assert.equal(think(thought("**Reading v1.2 config files**\n\n")), "Reading v1.2 config files…");
+	const long = think(thought(`I need to ${"check every file ".repeat(9)}`));
+	assert.ok(long.startsWith("Check every file") && long.length <= 45, long);
+	assert.equal(think(thought("I'm running the tests."), { type: "toolCall", arguments: {} }), "Running the tests…");
+	assert.equal(think(thought("I'm running the tests."), { type: "text", text: "Done" }), word, "a thought stayed up while the answer streams");
+	const note = { type: "text", text: "Now the tests." };
+	assert.equal(think(thought("I'm running the tests."), note, { type: "toolCall", arguments: {} }), "Running the tests…");
+	assert.equal(think(thought('I’m reading the config.\n```json\n{\n  "a": 1\n}\n```\n')), "Reading the config…");
+	assert.equal(think(thought("So far the tests pass, but")), "So far the tests pass…");
+	assert.equal(think(thought("Now I'm going to fix the hook. Then")), "Fix the hook…");
+	emit("agent_settled");
+	mock.timers.reset();
 
 	const { themes, diagnostics } = loader.getThemes();
 	assert.deepEqual(diagnostics, []);
