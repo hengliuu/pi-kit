@@ -2,7 +2,7 @@
 // only print as a startup warning.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { mock } from "node:test";
@@ -10,6 +10,7 @@ import { DefaultResourceLoader, UserMessageComponent, VERSION } from "@earendil-
 
 const root = resolve(import.meta.dirname, "..");
 const agentDir = mkdtempSync(join(tmpdir(), "pi-kit-"));
+const link = join("/tmp", `pi-kit-link-${process.pid}`);
 
 try {
 	writeFileSync(join(agentDir, "settings.json"), JSON.stringify({ packages: [root] }));
@@ -132,6 +133,27 @@ try {
 	writeFileSync(join(agentDir, "setup.sh"), "grep -q ^FAKE= .env && echo kept");
 	assert.equal(run("grep -r nothing setup.sh; sh setup.sh"), "kept\n", "a script no longer sees .env");
 
+	symlinkSync("/usr", link);
+	const [confirmRm] = extensions.find(({ path }) => path.endsWith("confirm-rm.ts")).handlers.get("tool_call");
+	const removal = async (command, answer) => {
+		let asked = false;
+		const confirm = async () => ((asked = true), answer);
+		const result = await confirmRm({ toolName: "bash", input: { command } }, { hasUI: answer !== undefined, ui: { confirm } });
+		return { asked, blocked: result?.block === true };
+	};
+	for (const command of ["rm -rf src", "rm -fr src", "rm -r -f src", "rm src -Rf", "rm --recursive --force src", "sudo rm -rf /", "cd a && rm -rf b", 'bash -c "rm -rf src"', "ssh h 'rm -rf /app'", "rm -rf /tmp/a src", "rm -rf /tmp/../Users",
+		"rm -rf /tmp/*", "rm -rf $T", "T=$(mktemp -d); T=src; rm -rf $T", "find . -name x -exec rm -rf {} +", "/bin/rm -rf src", "rm -rf",
+		"T=/tmp/x; for T in src lib; do rm -rf $T; done", "T=/tmp/x; read -r T < list; rm -rf $T", "T=/tmp/x; T+=/../../Users; rm -rf $T", "rm \\\n -rf src", `rm -rf ${link}/lib`,
+		"ln -s ~/code /tmp/l && rm -rf /tmp/l/a", "rm -rf /tmp/a/$X", "rm -rf /tmp/a*/b", "bash <<E\nrm -rf src\nE",
+		'D="/tmp/a src"; rm -rf $D', "D='/tmp/a src'; rm -rf $D", "D=/tmp/a$X; rm -rf $D", "echo $((1<<3))\nrm -rf src", "cat > n.md <<END-X\nhi\nEND-X\nrm -rf src", 'rm -rf "/tmp/a" src', "rm -rf /tmp/{a,b}"]) {
+		assert.deepEqual(await removal(command, false), { asked: true, blocked: true }, command);
+		assert.deepEqual(await removal(command, true), { asked: true, blocked: false }, command);
+		assert.deepEqual(await removal(command), { asked: false, blocked: true }, `${command} ran with nobody to ask`);
+	}
+	for (const command of ["rm a.txt", "rm -f a.txt", "rm -rf /tmp/a /private/tmp/b/c", 'T=$(mktemp -d) && rm -rf "$T"', "S=/tmp/x; rm -rf ${S}/old", "docker rm -f x", `T="$(mktemp -d)"; trap 'rm -rf "$T"' EXIT`, "rm -rf /tmp/shots-*", "rm -rf /tmp/nope 2>/dev/null", "rm -rf /tmp/nope >/dev/null 2>&1", "cat > notes.md <<E\nnever rm -rf src\nE", "npm run rm-r", "ls -r"]) {
+		assert.deepEqual(await removal(command, false), { asked: false, blocked: false }, command);
+	}
+
 	const { themes, diagnostics } = loader.getThemes();
 	assert.deepEqual(diagnostics, []);
 	const names = themes.map((theme) => theme.name);
@@ -140,4 +162,5 @@ try {
 	console.log(`pi ${VERSION}: ${extensions.length} extensions and ${readdirSync(join(root, "themes")).length} themes load`);
 } finally {
 	rmSync(agentDir, { recursive: true, force: true });
+	if (existsSync(link)) unlinkSync(link);
 }
