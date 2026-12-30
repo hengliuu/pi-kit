@@ -2,7 +2,7 @@
 // only print as a startup warning.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { mock } from "node:test";
@@ -151,7 +151,7 @@ try {
 		assert.deepEqual(await removal(command, true), { asked: true, blocked: false }, command);
 		assert.deepEqual(await removal(command), { asked: false, blocked: true }, `${command} ran with nobody to ask`);
 	}
-	for (const command of ["rm a.txt", "rm -f a.txt", "rm -rf /tmp/a /private/tmp/b/c", 'T=$(mktemp -d) && rm -rf "$T"', "S=/tmp/x; rm -rf ${S}/old", "docker rm -f x", `T="$(mktemp -d)"; trap 'rm -rf "$T"' EXIT`, "rm -rf /tmp/shots-*", "rm -rf /tmp/nope 2>/dev/null", "rm -rf /tmp/nope >/dev/null 2>&1", "cat > notes.md <<E\nnever rm -rf src\nE", "npm run rm-r", "ls -r"]) {
+	for (const command of ["rm a.txt", "rm -f a.txt", `rm -rf /tmp/a ${realpathSync("/tmp")}/b/c`, 'T=$(mktemp -d) && rm -rf "$T"', "S=/tmp/x; rm -rf ${S}/old", "docker rm -f x", `T="$(mktemp -d)"; trap 'rm -rf "$T"' EXIT`, "rm -rf /tmp/shots-*", "rm -rf /tmp/nope 2>/dev/null", "rm -rf /tmp/nope >/dev/null 2>&1", "cat > notes.md <<E\nnever rm -rf src\nE", "npm run rm-r", "ls -r"]) {
 		assert.deepEqual(await removal(command, false), { asked: false, blocked: false }, command);
 	}
 
