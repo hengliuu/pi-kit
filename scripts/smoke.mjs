@@ -1,7 +1,7 @@
 // Loads this package the way pi does, in a throwaway config folder, and fails on anything pi would
 // only print as a startup warning.
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -275,6 +275,49 @@ try {
 	assert.equal(rowsAt(110).filter((line) => /scout/.test(line)).length, 1, "a nested agent is listed twice");
 	assert.match(rowsAt(110).join("\n"), /worker +Parent task/, "an agent with its own agent lost its row");
 	agents.session_shutdown();
+
+	// A stand-in for Herdr Core's `hc` that writes down how it was called and says the first name is taken.
+	const calls = join(agentDir, "hc-calls");
+	mkdirSync(join(agentDir, "bin"));
+	writeFileSync(join(agentDir, "bin/hc"), `#!/bin/sh\nfor arg; do printf '%s\\0' "$arg"; done >> "${calls}"\nprintf '\\1' >> "${calls}"\n[ -e "${calls}.taken" ] || { touch "${calls}.taken"; exit 1; }\n`, { mode: 0o755 });
+	process.env.PATH = `${join(agentDir, "bin")}:${process.env.PATH}`;
+	const hcCalls = async (count) => {
+		for (let tries = 0; tries < 100; tries++) {
+			const found = existsSync(calls) ? readFileSync(calls, "utf8").split("\x01").slice(0, -1).map((call) => call.split("\0").slice(0, -1)) : [];
+			if (found.length >= count) return found;
+			await sleep(20);
+		}
+		assert.fail(`hc was not called ${count} times`);
+	};
+	const launched = { id: "bd97db74-1d7f", mode: "single", agent: "hengliuu-skills.worker", description: "Fix the login redirect (again)", asyncDir: agentDir, pid: 4242 };
+	writeFileSync(join(agentDir, "output-0.log"), "Task: fix it\n\x1b]52;c;aGk=\x07done\n");
+	delete process.env.HC_TERMINAL_ID;
+	await start("herdr-agents.ts", { events });
+	assert.ok(!bus.has("subagent:async-started"), "herdr-agents.ts is active outside Herdr");
+	process.env.HC_TERMINAL_ID = "t1";
+	const herdr = await start("herdr-agents.ts", { events });
+	herdr.session_start({}, { mode: "print" });
+	events.emit("subagent:async-started", launched);
+	herdr.session_start({}, { mode: "tui" });
+	events.emit("subagent:async-started", { ...launched, mode: "workflow" });
+	events.emit("subagent:async-started", launched);
+	const [first, second, ...others] = await hcCalls(2);
+	assert.deepEqual(others, []);
+	const nameIn = (call) => call[call.indexOf("--name") + 1];
+	assert.equal(nameIn(first), "worker.fix-the-login-redirect-ag");
+	assert.equal(nameIn(second), "worker.fix-the-login-redire.bd97");
+	assert.equal(first[first.indexOf("--parent") + 1], "t1");
+	const [shell, ...shellArgs] = first.slice(first.indexOf("--") + 1);
+	assert.equal(shellArgs.pop(), "4242");
+	const runner = spawn("sleep", ["3"]);
+	let agentRuns = true;
+	runner.on("exit", () => (agentRuns = false));
+	const view = spawn(shell, [...shellArgs, `${runner.pid}`], { detached: true });
+	let seen = "";
+	view.stdout.on("data", (data) => (seen += data));
+	const closed = new Promise((done) => view.on("close", () => done(agentRuns ? "early" : "after its agent")));
+	assert.equal(await Promise.race([closed, sleep(10_000, "never", { ref: false })]), "after its agent", "when the row in Herdr closed");
+	assert.equal(seen, "\x1b]7501;state=working:app=pi\x1b\\Task: fix it\n]52;c;aGk=\x07done\n");
 
 	const { themes, diagnostics } = loader.getThemes();
 	assert.deepEqual(diagnostics, []);
