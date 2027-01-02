@@ -26,6 +26,7 @@ install it by tag: `pi install git:github.com/hengliuu/pi-kit@v0.1.0`.
 | `extensions/restore-prompt.ts` | Escape puts your last message back in the editor, unless you already typed something |
 | `extensions/skill-anywhere.ts` | `/` lists and loads skills anywhere in a message |
 | `extensions/hide-skills.ts` | Keeps the skills named in `~/.pi/agent/hidden-skills.json` out of the prompt. `/skill:name` still loads them. Start from `hidden-skills.example.json` |
+| `extensions/egm-on-demand.ts` | Keeps the tools of `pi-elephant-goldfish` out of the prompt until you run an EGM skill |
 | `extensions/claude-deny.ts` | Applies the `Read(...)` deny rules of `~/.claude/settings.json` to pi's file tools and to `cat`, `grep` and the like. A command that is handed an `.env` file is blocked whatever it is, and `grep -r` and `rg` skip those files. Not a sandbox: a script file, an app that loads `.env` itself, or a file list such as `find -type f \| xargs cat` still reads it |
 | `extensions/confirm-rm.ts` | Asks before a recursive `rm`, except under `/tmp` and in `mktemp` folders. Blocks it where nobody can be asked, such as a background subagent |
 | `extensions/notify.ts` | Desktop notification when pi finishes or needs an answer |

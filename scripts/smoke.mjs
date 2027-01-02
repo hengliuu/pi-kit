@@ -187,6 +187,40 @@ try {
 	context.tokens = 300_000;
 	assert.match(footer.render(300)[1], /<warning>███░+.*300k\/1M 30%.*<warning> try \/tree/);
 
+	const egm = async (branch = []) => {
+		const all = ["read", "egm_goldfish", "egm_ask"];
+		let active = all;
+		const handlers = await start("egm-on-demand.ts", { getActiveTools: () => active, getAllTools: () => all.map((name) => ({ name })), setActiveTools: (names) => (active = names) });
+		const session = { sessionManager: { getBranch: () => branch } };
+		handlers.session_start({}, session);
+		return {
+			tools: () => active.join(),
+			type: (text) => handlers.input({ text }),
+			told() {
+				const event = { systemPromptOptions: { sections: {} } };
+				handlers.before_agent_start(event);
+				return "egm" in event.systemPromptOptions.sections;
+			},
+			tree() {
+				active = all;
+				handlers.session_tree({}, session);
+			},
+		};
+	};
+	const everything = "read,egm_goldfish,egm_ask";
+	const user = (content) => ({ type: "message", message: { role: "user", content } });
+	const fresh = await egm([user("hi")]);
+	fresh.type("draft a design");
+	assert.deepEqual([fresh.tools(), fresh.told()], ["read", true]);
+	fresh.tree();
+	assert.equal(fresh.tools(), "read", "/tree brought the EGM tools back");
+	fresh.type("/skill:egm-draft a queue");
+	assert.deepEqual([fresh.tools(), fresh.told()], [everything, false]);
+	const alias = await egm();
+	alias.type("# Design Drafting\nThen run `egm-review`.");
+	assert.equal(alias.tools(), everything, "/egm-draft ran without its tools");
+	assert.equal((await egm([user([{ type: "text", text: '<skill name="egm-draft">' }])])).tools(), everything, "a resumed review lost its tools");
+
 	const { themes, diagnostics } = loader.getThemes();
 	assert.deepEqual(diagnostics, []);
 	const names = themes.map((theme) => theme.name);
