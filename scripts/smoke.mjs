@@ -8,6 +8,7 @@ import { join, resolve } from "node:path";
 import { mock } from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
 import { DefaultResourceLoader, UserMessageComponent, VERSION } from "@earendil-works/pi-coding-agent";
+import { visibleWidth } from "@earendil-works/pi-tui";
 
 const root = resolve(import.meta.dirname, "..");
 const agentDir = mkdtempSync(join(tmpdir(), "pi-kit-"));
@@ -220,6 +221,60 @@ try {
 	alias.type("# Design Drafting\nThen run `egm-review`.");
 	assert.equal(alias.tools(), everything, "/egm-draft ran without its tools");
 	assert.equal((await egm([user([{ type: "text", text: '<skill name="egm-draft">' }])])).tools(), everything, "a resumed review lost its tools");
+
+	const bus = new Map();
+	const events = {
+		on: (name, handler) => (bus.set(name, handler), () => bus.delete(name)),
+		emit: (name, data) => (name === "subagents:rpc:v1:request" ? bus.get(`subagents:rpc:v1:reply:${data.requestId}`)({ success: true, data: status }) : bus.get(name)?.(data)),
+	};
+	let widget;
+	const plain = { fg: (_color, text) => text, bold: (text) => text };
+	const agentsUi = { setWidget: (_key, create) => (widget?.dispose(), (widget = create?.({ requestRender() {} }, plain))) };
+	const now = Date.now();
+	const step = (agent, label, state, extra) => ({ id: label, kind: "step", agent: `hengliuu-skills.${agent}`, label, state, startedAt: now - 60_000, ...extra });
+	const job = (id, ...children) => ({ id, kind: "subagent", label: id, state: "running", children });
+	// pi-subagents stamps a parallel child twice, a few milliseconds apart.
+	const tokensOf = (agent, total, role) => ({ key: `${agent}-${role}`, agent: `hengliuu-skills.${agent}`, role, startedAt: now - 60_002, tokens: { total } });
+	let status = {
+		fleet: { entries: [tokensOf("reviewer", 31_200), tokensOf("worker", 17_000), tokensOf("scout", 9_000)], omitted: 0 },
+		asyncSnapshot: { runs: [job("a", step("reviewer", "Review guard fixes", "running", { model: "anthropic/claude-opus-5-6", activity: { currentTool: "read" } })), job("b", step("worker", "Fix login redirect", "running", {}), step("scout", "Map the auth flow", "running", {}))] },
+	};
+	const agents = await start("claude-agents.ts", { events, registerToolRenderer() {} });
+	agents.session_start({}, { mode: "tui", ui: agentsUi });
+	const rowsAt = (width) => (events.emit("subagent:jobs-changed", {}), widget?.render(width) ?? []);
+	assert.equal(rowsAt(110).length, 4);
+	status.fleet.entries.pop();
+	status.asyncSnapshot.runs[1].children[1] = step("scout", "Map the auth flow", "complete", { endedAt: now - 22_000 + 60_000 });
+	const table = rowsAt(110);
+	assert.match(table[0], /^ Agents {2}2 running, 1 done {10,}57\.2k tok, 1m 0s$/);
+	assert.match(table[1], /^ ● reviewer {2}Review guard fixes +opus 5\.6 +31\.2k +1m 0s +read *$/);
+	assert.match(table[3], /^ ✓ scout {5}Map the auth flow +9\.0k +1m 38s *$/, "a finished agent lost its row or its tokens");
+	for (const width of [110, 60, 40, 24]) for (const line of rowsAt(width)) assert.ok(visibleWidth(line) <= width, `${width}: ${line}`);
+	assert.match(rowsAt(50)[1], /Review guard fixes/);
+	assert.doesNotMatch(rowsAt(50)[1], /opus|read/);
+	status.asyncSnapshot.runs[1].children[0] = step("worker", "Fix login redirect", "failed", { endedAt: Date.now() + 1 });
+	assert.match(rowsAt(110)[0], /1 running, 1 done, 1 failed/);
+	assert.match(rowsAt(110).join("\n"), /✗ worker/);
+	agents.before_agent_start({ messageType: "custom" });
+	assert.equal(rowsAt(110).length, 4, "the wake after a finished agent removed its row");
+	await sleep(5);
+	for (const child of status.asyncSnapshot.runs[1].children) child.endedAt = Date.now() - 1;
+	agents.before_agent_start({ messageType: "user" });
+	assert.equal(rowsAt(110).length, 1, "one agent needs no header");
+	status.asyncSnapshot.runs.length = 0;
+	assert.equal(rowsAt(110).length, 0);
+	status = { fleet: { entries: [tokensOf("scout", 1_000, "One"), tokensOf("scout", 2_000, "Two")] }, asyncSnapshot: { runs: [job("c", step("scout", "Two", "running", {}), step("scout", "One", "running", {}))] } };
+	assert.match(rowsAt(110).join("\n"), /Two +2\.0k.*\n.*One +1\.0k/, "two agents of one kind swapped their tokens");
+	status.fleet.entries = [{ ...tokensOf("scout", 1_000), key: "x" }, { ...tokensOf("scout", 9_000), key: "y" }];
+	for (const child of status.asyncSnapshot.runs[0].children) child.label = child.agent;
+	assert.match(rowsAt(110)[0], /10\.0k tok/, "two agents without a label share one token count");
+	status.asyncSnapshot.runs = [{ ...job("chain", step("scout", "First", "failed", { endedAt: Date.now() + 60_000 }), step("worker", "Never started", "queued", {})), state: "failed" }];
+	assert.doesNotMatch(rowsAt(110).join("\n"), /Never started/);
+	const nested = { id: "n1", kind: "subagent", agent: "scout", label: "scout", state: "running", startedAt: now };
+	status.asyncSnapshot.runs = [job("d", step("worker", "Parent task", "running", { children: [nested] }), nested)];
+	assert.equal(rowsAt(110).filter((line) => /scout/.test(line)).length, 1, "a nested agent is listed twice");
+	assert.match(rowsAt(110).join("\n"), /worker +Parent task/, "an agent with its own agent lost its row");
+	agents.session_shutdown();
 
 	const { themes, diagnostics } = loader.getThemes();
 	assert.deepEqual(diagnostics, []);
