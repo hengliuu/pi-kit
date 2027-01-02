@@ -172,6 +172,21 @@ try {
 	await sleep(100);
 	assert.deepEqual(lines().sort(), ["pi|pi|Finished: shop", "pi|pi|Needs your input: shop"]);
 
+	// Runs one extension against a stand-in for pi, for what the loader does not wire up without a session.
+	const start = async (file, api = {}) => {
+		const handlers = {};
+		(await import(join(root, "extensions", file))).default({ on: (name, handler) => (handlers[name] = handler), ...api });
+		return handlers;
+	};
+
+	let footer;
+	const context = { tokens: 299_000, contextWindow: 1_000_000 };
+	const footerUi = { setFooter: (create) => (footer = create({ requestRender() {} }, { fg: (color, text) => `<${color}>${text}`, bold: (text) => text }, { onBranchChange: () => () => {}, getGitBranch: () => "main", getExtensionStatuses: () => new Map() })) };
+	await (await start("statusline.ts")).session_start({}, { hasUI: true, ui: footerUi, cwd: "/w/shop", getContextUsage: () => context });
+	assert.match(footer.render(300)[1], /<success>███░+.*299k\/1M 30%(?!.*\/tree)/);
+	context.tokens = 300_000;
+	assert.match(footer.render(300)[1], /<warning>███░+.*300k\/1M 30%.*<warning> try \/tree/);
+
 	const { themes, diagnostics } = loader.getThemes();
 	assert.deepEqual(diagnostics, []);
 	const names = themes.map((theme) => theme.name);
